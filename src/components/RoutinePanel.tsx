@@ -13,8 +13,8 @@ const MEAL_META: Array<{
   defaultTime: string;
 }> = [
   { key: 'breakfast', label: 'Kahvaltı', defaultTime: '08:30' },
-  { key: 'lunch', label: 'Öğle', defaultTime: '13:00' },
-  { key: 'dinner', label: 'Akşam', defaultTime: '19:30' },
+  { key: 'lunch', label: 'Öğle Yemeği', defaultTime: '13:00' },
+  { key: 'dinner', label: 'Akşam Yemeği', defaultTime: '19:30' },
 ];
 
 export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
@@ -32,12 +32,10 @@ export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
 
   const handleAddCaffeine = () => {
     const trimmed = newCaffeineTime.trim();
-    if (!trimmed) return;
-    if (routine.caffeineTimes.includes(trimmed)) return;
-    const nextTimes = [...routine.caffeineTimes, trimmed].sort();
+    if (!trimmed || routine.caffeineTimes.includes(trimmed)) return;
     onChange({
       ...routine,
-      caffeineTimes: nextTimes,
+      caffeineTimes: [...routine.caffeineTimes, trimmed].sort(),
     });
   };
 
@@ -49,52 +47,57 @@ export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
   };
 
   return (
-    <section className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 space-y-5">
+    <section className="surface-panel rounded-2xl p-5 space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">1. Günlük Rutininiz</h2>
-          <p className="text-xs text-slate-500">
-            Uyanma, öğün ve çay/kahve saatlerinize göre güvenli boşluklar hesaplanır.
-          </p>
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+            <Sun className="w-4 h-4" />
+          </span>
+          <h2 className="text-[15px] font-bold tracking-tight text-[#182725]">
+            Günlük Rutin
+          </h2>
         </div>
+        <span className="text-[11px] font-medium text-[#6B7E7B]">
+          Uyanıklık · Öğün · Kafein
+        </span>
       </div>
 
       {/* Uyanma & Uyuma */}
       <div className="grid grid-cols-2 gap-3">
-        <label className="block rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600 mb-1">
+        <label className="block rounded-xl bg-amber-50/75 border border-amber-200/70 px-3.5 py-2.5 focus-within:border-amber-400 transition-colors">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 mb-1">
             <Sun className="w-3.5 h-3.5 text-amber-500" />
-            Uyanma Saati
+            Uyanma
           </span>
           <input
             type="time"
             value={routine.wakeTime}
             onChange={(e) => onChange({ ...routine, wakeTime: e.target.value })}
-            className="w-full bg-transparent text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
+            className="w-full bg-transparent font-clock text-base font-semibold text-[#182725] focus:outline-none"
           />
         </label>
 
-        <label className="block rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600 mb-1">
+        <label className="block rounded-xl bg-indigo-50/65 border border-indigo-200/70 px-3.5 py-2.5 focus-within:border-indigo-400 transition-colors">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 mb-1">
             <Moon className="w-3.5 h-3.5 text-indigo-500" />
-            Uyuma Saati
+            Uyuma
           </span>
           <input
             type="time"
             value={routine.sleepTime}
             onChange={(e) => onChange({ ...routine, sleepTime: e.target.value })}
-            className="w-full bg-transparent text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
+            className="w-full bg-transparent font-clock text-base font-semibold text-[#182725] focus:outline-none"
           />
         </label>
       </div>
 
-      {/* Öğün Saatleri (açılıp kapatılabilir) */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      {/* Öğün Saatleri */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#566966]">
           <Utensils className="w-3.5 h-3.5 text-teal-600" />
-          Öğün Saatleri (Opsiyonel)
+          Öğün Saatleri
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="divide-y divide-[#ECEAE4] rounded-xl bg-[#F7F5F0]/90 border border-[#E7E3DA] px-3.5">
           {MEAL_META.map(({ key, label, defaultTime }) => {
             const value = routine.meals[key];
             const isEnabled = value !== null;
@@ -102,26 +105,32 @@ export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
             return (
               <div
                 key={key}
-                className={`rounded-xl border px-3 py-2.5 transition-colors ${
-                  isEnabled
-                    ? 'bg-white border-slate-200'
-                    : 'bg-slate-50/70 border-dashed border-slate-200'
-                }`}
+                className="flex items-center justify-between gap-3 py-2.5 text-sm"
               >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-xs font-medium text-slate-700">{label}</span>
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => updateMealTime(key, isEnabled ? null : defaultTime)}
-                    className={`text-[11px] font-medium px-2 py-0.5 rounded-full transition-colors ${
-                      isEnabled
-                        ? 'bg-teal-50 text-teal-700 hover:bg-teal-100'
-                        : 'bg-slate-200/70 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    role="switch"
+                    aria-checked={isEnabled}
                     aria-label={`${label} öğününü ${isEnabled ? 'kapat' : 'aç'}`}
+                    onClick={() => updateMealTime(key, isEnabled ? null : defaultTime)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500/30 ${
+                      isEnabled ? 'bg-teal-600' : 'bg-[#D3CEC3]'
+                    }`}
                   >
-                    {isEnabled ? 'Açık' : 'Kapalı'}
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                        isEnabled ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                      }`}
+                    />
                   </button>
+                  <span
+                    className={`text-[13px] font-semibold transition-colors ${
+                      isEnabled ? 'text-[#182725]' : 'text-[#8F9996]'
+                    }`}
+                  >
+                    {label}
+                  </span>
                 </div>
 
                 {isEnabled ? (
@@ -130,10 +139,10 @@ export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
                     value={value}
                     onChange={(e) => updateMealTime(key, e.target.value)}
                     aria-label={`${label} saati`}
-                    className="w-full text-sm font-semibold text-slate-900 tabular-nums bg-transparent focus:outline-none"
+                    className="bg-transparent font-clock text-[13px] font-semibold text-[#233734] text-right focus:text-teal-700 focus:outline-none"
                   />
                 ) : (
-                  <p className="text-xs text-slate-400 py-0.5">Bu öğün atlanıyor</p>
+                  <span className="text-[11px] text-[#8F9996]">Atlanıyor</span>
                 )}
               </div>
             );
@@ -141,31 +150,31 @@ export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
         </div>
       </div>
 
-      {/* Çay / Kahve Saatleri */}
+      {/* Çay & Kahve Saatleri */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            <Coffee className="w-3.5 h-3.5 text-amber-600" />
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-orange-700">
+            <Coffee className="w-3.5 h-3.5 text-orange-500" />
             Çay &amp; Kahve Saatleri
           </span>
-          <span className="text-[11px] text-slate-400">Demir ve tiroid için korunur</span>
+          <span className="text-[11px] text-[#7A8A87]">Demir &amp; tiroid korunur</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {routine.caffeineTimes.length === 0 ? (
-            <span className="text-xs text-slate-400">Henüz çay/kahve saati eklenmedi.</span>
+            <span className="text-xs text-[#8F9996]">Saat eklenmedi</span>
           ) : (
             routine.caffeineTimes.map((time) => (
               <span
                 key={time}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-1 text-xs font-semibold text-amber-800 tabular-nums"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-100/80 border border-orange-200 px-2.5 py-1 text-xs font-clock font-semibold text-orange-800"
               >
-                <Coffee className="w-3 h-3" />
+                <Coffee className="w-3 h-3 text-orange-500" />
                 {time}
                 <button
                   type="button"
                   onClick={() => handleRemoveCaffeine(time)}
-                  className="rounded-full p-0.5 text-amber-600 hover:bg-amber-200/60 hover:text-amber-900"
+                  className="text-orange-500 hover:text-orange-900 transition-colors"
                   aria-label={`${time} çay/kahve saatini kaldır`}
                 >
                   <X className="w-3 h-3" />
@@ -173,24 +182,24 @@ export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
               </span>
             ))
           )}
-        </div>
 
-        <div className="flex items-center gap-2">
-          <input
-            type="time"
-            value={newCaffeineTime}
-            onChange={(e) => setNewCaffeineTime(e.target.value)}
-            aria-label="Yeni çay/kahve saati"
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 tabular-nums focus:border-teal-500 focus:bg-white focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={handleAddCaffeine}
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Saat Ekle
-          </button>
+          <div className="inline-flex items-center rounded-xl bg-[#F7F5F0] border border-[#E2DDD2] px-2.5 py-1 focus-within:border-orange-400 transition-colors">
+            <input
+              type="time"
+              value={newCaffeineTime}
+              onChange={(e) => setNewCaffeineTime(e.target.value)}
+              aria-label="Yeni çay/kahve saati"
+              className="compact-time bg-transparent font-clock text-xs font-semibold text-[#182725] focus:outline-none w-[44px]"
+            />
+            <button
+              type="button"
+              onClick={handleAddCaffeine}
+              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-orange-700 hover:text-orange-900 pl-2 ml-1.5 border-l border-[#DFD9CE] transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+              Ekle
+            </button>
+          </div>
         </div>
       </div>
     </section>

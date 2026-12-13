@@ -3,7 +3,6 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Link2Off,
   Pill,
   Plus,
   Search,
@@ -33,7 +32,7 @@ interface MedicationFormProps {
 const MEAL_RULE_LABELS: Record<MealRule, string> = {
   empty: 'Aç karnına',
   before_meal: 'Öğünden 30–60 dk önce',
-  with_food: 'Tok karnına (öğünle)',
+  with_food: 'Tok karnına',
   any: 'Aç/tok fark etmez',
 };
 
@@ -55,30 +54,46 @@ const CATALOG_CATEGORIES: Array<Exclude<MedicationCategory, 'ozel'>> = [
   'kronik',
 ];
 
+const CATEGORY_ICON_STYLE: Record<MedicationCategory, string> = {
+  vitamin_mineral: 'bg-amber-100 text-amber-600',
+  tiroid_sabah: 'bg-sky-100 text-sky-600',
+  mide_sindirim: 'bg-emerald-100 text-emerald-600',
+  antibiyotik: 'bg-rose-100 text-rose-500',
+  agri_alerji: 'bg-violet-100 text-violet-600',
+  kronik: 'bg-orange-100 text-orange-500',
+  ozel: 'bg-teal-100 text-teal-600',
+};
+
 function createUniqueId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+const FIELD_CLASS =
+  'w-full rounded-lg bg-white border border-[#DED8CC] px-2.5 py-1.5 text-xs text-[#182725] placeholder:text-[#8E9B98] focus:border-teal-500 focus:outline-none transition-colors';
+
 export function MedicationForm({ medications, onChange }: MedicationFormProps) {
+  const [isAdderOpen, setIsAdderOpen] = useState(medications.length === 0);
   const [mode, setMode] = useState<'catalog' | 'custom'>('catalog');
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<MedicationCategory | 'all'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  // Serbest ilaç formu state'i
+  // Serbest ilaç formu
   const [customName, setCustomName] = useState('');
   const [customDosage, setCustomDosage] = useState('1 tablet');
   const [customDosesPerDay, setCustomDosesPerDay] = useState<1 | 2 | 3 | 4>(1);
-  const [customMinInterval, setCustomMinInterval] = useState<string>('');
+  const [customMinInterval, setCustomMinInterval] = useState('');
   const [customMealRule, setCustomMealRule] = useState<MealRule>('any');
   const [customWindow, setCustomWindow] = useState<TimePreference>('any');
-  const [customCaffeineHours, setCustomCaffeineHours] = useState<number>(0);
+  const [customCaffeineHours, setCustomCaffeineHours] = useState(0);
   const [customNotes, setCustomNotes] = useState('');
 
-  // Özel ayırma kuralı ekleme state'i (açık olan ilaç için)
+  // Özel ayırma kuralı
   const [sepTargetId, setSepTargetId] = useState('');
   const [sepHours, setSepHours] = useState(2);
   const [sepReason, setSepReason] = useState('');
+
+  const showAdder = isAdderOpen || medications.length === 0;
 
   const catalogResults = useMemo(
     () => searchCatalog(query, categoryFilter),
@@ -175,592 +190,643 @@ export function MedicationForm({ medications, onChange }: MedicationFormProps) {
   };
 
   return (
-    <section className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 space-y-5">
-      {/* Başlık & Mod Seçici */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">2. İlaç ve Takviyeler</h2>
-          <p className="text-xs text-slate-500">
-            Katalogdan seçin veya serbest ekleyin; her kuralı dilediğiniz gibi özelleştirin.
-          </p>
+    <section className="surface-panel rounded-2xl p-5 space-y-4">
+      {/* Başlık & + İlaç Ekle */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+            <Pill className="w-4 h-4" />
+          </span>
+          <h2 className="text-[15px] font-bold tracking-tight text-[#182725]">
+            İlaç &amp; Takviyeler
+          </h2>
+          <span className="rounded-full bg-teal-100/90 px-2 py-0.5 font-clock text-[11px] font-semibold text-teal-800">
+            {medications.length}
+          </span>
         </div>
 
-        <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-medium">
+        {medications.length > 0 && (
           <button
             type="button"
-            onClick={() => setMode('catalog')}
-            className={`rounded-lg px-3 py-1.5 transition-colors ${
-              mode === 'catalog'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+            onClick={() => setIsAdderOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+              showAdder
+                ? 'bg-[#EAE6DD] text-[#324643] hover:bg-[#DFDAD0]'
+                : 'bg-[#0F766E] text-white hover:bg-[#0D9488] shadow-xs'
             }`}
           >
-            Katalogdan Ekle
+            {showAdder ? (
+              <>
+                <X className="w-3.5 h-3.5" />
+                Kapat
+              </>
+            ) : (
+              <>
+                <Plus className="w-3.5 h-3.5" />
+                İlaç Ekle
+              </>
+            )}
           </button>
-          <button
-            type="button"
-            onClick={() => setMode('custom')}
-            className={`rounded-lg px-3 py-1.5 transition-colors ${
-              mode === 'custom'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Serbest Ekle
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Mod 1: Katalog Arama */}
-      {mode === 'catalog' ? (
-        <div className="space-y-3">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="İlaç, etken madde veya kullanım ara (örn. demir, tiroid, parol, B12...)"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-9 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none"
-            />
-            {query && (
+      {/* Açılır Ekleme Çekmecesi */}
+      {showAdder && (
+        <div className="rounded-xl bg-[#F6F4EE] border border-[#E5E0D6] p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex rounded-lg bg-[#EAE6DD] p-0.5 text-xs font-semibold">
               <button
                 type="button"
-                onClick={() => setQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
-                aria-label="Aramayı temizle"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('all')}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                categoryFilter === 'all'
-                  ? 'bg-teal-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              Tümü
-            </button>
-            {CATALOG_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  categoryFilter === cat
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                onClick={() => setMode('catalog')}
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  mode === 'catalog'
+                    ? 'bg-white text-teal-800 shadow-2xs'
+                    : 'text-[#627370] hover:text-[#182725]'
                 }`}
               >
-                {CATEGORY_LABELS[cat]}
+                Katalog (36)
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setMode('custom')}
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  mode === 'custom'
+                    ? 'bg-white text-teal-800 shadow-2xs'
+                    : 'text-[#627370] hover:text-[#182725]'
+                }`}
+              >
+                Serbest Ekle
+              </button>
+            </div>
+            <span className="text-[11px] text-[#7A8A87]">Etken madde veya isim ara</span>
           </div>
 
-          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-slate-50/40">
-            {catalogResults.length === 0 ? (
-              <div className="p-4 text-center space-y-2">
-                <p className="text-xs text-slate-500">
-                  “{query}” için katalogda eşleşme bulunamadı.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomName(query);
-                    setMode('custom');
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Serbest ilaç olarak ekle
-                </button>
-              </div>
-            ) : (
-              catalogResults.map((item) => {
-                const isAdded = addedCatalogIds.has(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-white transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-slate-900 truncate">
-                          {item.name}
-                        </span>
-                        {isAdded && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                            <Check className="w-2.5 h-2.5" />
-                            Planda
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {item.subtitle} · {MEAL_RULE_LABELS[item.defaultMealRule]}
-                        {item.defaultDosesPerDay > 1 ? ` · Günde ${item.defaultDosesPerDay}x` : ''}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleAddFromCatalog(item)}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-600 hover:text-white hover:border-teal-600 transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Ekle
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      ) : (
-        /* Mod 2: Serbest İlaç Ekleme Formu */
-        <form onSubmit={handleAddCustom} className="space-y-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700">İlaç / Takviye Adı *</span>
-              <input
-                type="text"
-                required
-                value={customName}
-                onChange={(e) => setCustomName(e.target.value)}
-                placeholder="Örn. Biotin, Melatonin, Özel Reçete..."
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700">Doz / Miktar</span>
-              <input
-                type="text"
-                value={customDosage}
-                onChange={(e) => setCustomDosage(e.target.value)}
-                placeholder="Örn. 1 tablet, 500 mg, 1 ölçek"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700">Günlük Sıklık</span>
-              <select
-                value={customDosesPerDay}
-                onChange={(e) => setCustomDosesPerDay(Number(e.target.value) as 1 | 2 | 3 | 4)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-teal-500 focus:outline-none"
-              >
-                <option value={1}>Günde 1 kez</option>
-                <option value={2}>Günde 2 kez</option>
-                <option value={3}>Günde 3 kez</option>
-                <option value={4}>Günde 4 kez</option>
-              </select>
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700">Öğün Kuralı</span>
-              <select
-                value={customMealRule}
-                onChange={(e) => setCustomMealRule(e.target.value as MealRule)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-teal-500 focus:outline-none"
-              >
-                {(Object.keys(MEAL_RULE_LABELS) as MealRule[]).map((rule) => (
-                  <option key={rule} value={rule}>
-                    {MEAL_RULE_LABELS[rule]}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700">Vakit Tercihi</span>
-              <select
-                value={customWindow}
-                onChange={(e) => setCustomWindow(e.target.value as TimePreference)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-teal-500 focus:outline-none"
-              >
-                {(Object.keys(WINDOW_LABELS) as TimePreference[]).map((win) => (
-                  <option key={win} value={win}>
-                    {WINDOW_LABELS[win]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-700">Çay/Kahve Koruması</span>
-              <select
-                value={customCaffeineHours}
-                onChange={(e) => setCustomCaffeineHours(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-teal-500 focus:outline-none"
-              >
-                <option value={0}>Kısıt yok</option>
-                <option value={1}>En az 1 saat ara</option>
-                <option value={2}>En az 2 saat ara</option>
-                <option value={3}>En az 3 saat ara</option>
-              </select>
-            </label>
-
-            {customDosesPerDay > 1 ? (
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-700">Dozlar Arası (Saat)</span>
-                <input
-                  type="number"
-                  min={2}
-                  max={14}
-                  step={1}
-                  value={customMinInterval}
-                  onChange={(e) => setCustomMinInterval(e.target.value)}
-                  placeholder="Otomatik"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
-                />
-              </label>
-            ) : (
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-700">Kısa Not (Opsiyonel)</span>
+          {mode === 'catalog' ? (
+            <div className="space-y-2.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#7A8A87] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  value={customNotes}
-                  onChange={(e) => setCustomNotes(e.target.value)}
-                  placeholder="Örn. Bol su ile alınır"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ara: demir, tiroid, parol, B12, mide..."
+                  className="w-full rounded-xl bg-white border border-[#E0DBD0] pl-9 pr-8 py-2 text-xs text-[#182725] placeholder:text-[#8E9B98] focus:border-teal-500 focus:outline-none transition-colors"
                 />
-              </label>
-            )}
-          </div>
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7A8A87] hover:text-[#182725]"
+                    aria-label="Aramayı temizle"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
 
-          <button
-            type="submit"
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Planıma Ekle
-          </button>
-        </form>
-      )}
+              {/* Tek satır kategori şeridi */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('all')}
+                  className={`shrink-0 rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                    categoryFilter === 'all'
+                      ? 'bg-[#0F766E] text-white'
+                      : 'text-[#5A6D6A] hover:text-[#182725] hover:bg-[#EAE6DD]'
+                  }`}
+                >
+                  Tümü
+                </button>
+                {CATALOG_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`shrink-0 rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                      categoryFilter === cat
+                        ? 'bg-[#0F766E] text-white'
+                        : 'text-[#5A6D6A] hover:text-[#182725] hover:bg-[#EAE6DD]'
+                    }`}
+                  >
+                    {CATEGORY_LABELS[cat]}
+                  </button>
+                ))}
+              </div>
 
-      {/* Aktif Plan Listesi + Kural Özelleştirme */}
-      <div className="space-y-2.5 pt-2 border-t border-slate-100">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-            <Pill className="w-3.5 h-3.5 text-teal-600" />
-            Plandaki İlaçlar ({medications.length})
-          </h3>
-          {medications.length > 0 && (
-            <span className="text-[11px] text-slate-400">
-              Düzenlemek için ayar simgesine tıklayın
-            </span>
+              <div className="max-h-52 overflow-y-auto divide-y divide-[#E9E5DC] border-t border-[#E5E0D6]">
+                {catalogResults.length === 0 ? (
+                  <div className="py-5 text-center space-y-2">
+                    <p className="text-xs text-[#6B7E7B]">“{query}” katalogda bulunamadı.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomName(query);
+                        setMode('custom');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0D9488] transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Serbest ilaç olarak ekle
+                    </button>
+                  </div>
+                ) : (
+                  catalogResults.map((item) => {
+                    const isAdded = addedCatalogIds.has(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 py-2.5 px-1 hover:bg-white/75 rounded-lg transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${CATEGORY_ICON_STYLE[item.category]}`}
+                          >
+                            <Pill className="w-3.5 h-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[13px] font-semibold text-[#182725] truncate">
+                                {item.name}
+                              </span>
+                              {isAdded && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700">
+                                  <Check className="w-3 h-3" />
+                                  ekli
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#6B7E7B] truncate">
+                              {item.subtitle} · {MEAL_RULE_LABELS[item.defaultMealRule]}
+                              {item.defaultDosesPerDay > 1 ? ` · ${item.defaultDosesPerDay}x` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleAddFromCatalog(item)}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-[#0F766E] hover:text-white hover:border-[#0F766E] transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Ekle
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleAddCustom} className="space-y-3 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#566966]">
+                    İlaç / Takviye Adı *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={customName}
+                    onChange={(e) => setCustomName(e.target.value)}
+                    placeholder="Örn. Biotin, Melatonin..."
+                    className={FIELD_CLASS}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#566966]">Doz / Miktar</span>
+                  <input
+                    type="text"
+                    value={customDosage}
+                    onChange={(e) => setCustomDosage(e.target.value)}
+                    placeholder="1 tablet"
+                    className={FIELD_CLASS}
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#566966]">Sıklık</span>
+                  <select
+                    value={customDosesPerDay}
+                    onChange={(e) => setCustomDosesPerDay(Number(e.target.value) as 1 | 2 | 3 | 4)}
+                    className={FIELD_CLASS}
+                  >
+                    <option value={1}>Günde 1 kez</option>
+                    <option value={2}>Günde 2 kez</option>
+                    <option value={3}>Günde 3 kez</option>
+                    <option value={4}>Günde 4 kez</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#566966]">Öğün Kuralı</span>
+                  <select
+                    value={customMealRule}
+                    onChange={(e) => setCustomMealRule(e.target.value as MealRule)}
+                    className={FIELD_CLASS}
+                  >
+                    {(Object.keys(MEAL_RULE_LABELS) as MealRule[]).map((rule) => (
+                      <option key={rule} value={rule}>
+                        {MEAL_RULE_LABELS[rule]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#566966]">Vakit</span>
+                  <select
+                    value={customWindow}
+                    onChange={(e) => setCustomWindow(e.target.value as TimePreference)}
+                    className={FIELD_CLASS}
+                  >
+                    {(Object.keys(WINDOW_LABELS) as TimePreference[]).map((win) => (
+                      <option key={win} value={win}>
+                        {WINDOW_LABELS[win]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-[#566966]">
+                    Çay/Kahve Koruması
+                  </span>
+                  <select
+                    value={customCaffeineHours}
+                    onChange={(e) => setCustomCaffeineHours(Number(e.target.value))}
+                    className={FIELD_CLASS}
+                  >
+                    <option value={0}>Kısıt yok</option>
+                    <option value={1}>En az 1 saat</option>
+                    <option value={2}>En az 2 saat</option>
+                    <option value={3}>En az 3 saat</option>
+                  </select>
+                </label>
+
+                {customDosesPerDay > 1 ? (
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-[#566966]">
+                      Doz Aralığı (saat)
+                    </span>
+                    <input
+                      type="number"
+                      min={2}
+                      max={14}
+                      value={customMinInterval}
+                      onChange={(e) => setCustomMinInterval(e.target.value)}
+                      placeholder="Otomatik"
+                      className={FIELD_CLASS}
+                    />
+                  </label>
+                ) : (
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-[#566966]">
+                      Not (Opsiyonel)
+                    </span>
+                    <input
+                      type="text"
+                      value={customNotes}
+                      onChange={(e) => setCustomNotes(e.target.value)}
+                      placeholder="Bol su ile..."
+                      className={FIELD_CLASS}
+                    />
+                  </label>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0D9488] transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Planıma Ekle
+              </button>
+            </form>
           )}
         </div>
+      )}
 
-        {medications.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-xs text-slate-500">
-            Henüz ilaç veya takviye eklemediniz. Yukarıdan katalog araması yapabilir ya da hazır bir senaryo seçebilirsiniz.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {medications.map((med) => {
-              const isOpen = expandedId === med.id;
-              const otherMeds = medications.filter((other) => other.id !== med.id);
+      {/* Aktif Plan Listesi */}
+      {medications.length > 0 && (
+        <div className="divide-y divide-[#ECEAE4] border-t border-[#ECEAE4]">
+          {medications.map((med) => {
+            const isOpen = expandedId === med.id;
+            const otherMeds = medications.filter((other) => other.id !== med.id);
 
-              return (
-                <div
-                  key={med.id}
-                  className="rounded-xl border border-slate-200/90 bg-white overflow-hidden"
-                >
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+            return (
+              <div key={med.id}>
+                <div className="flex items-center justify-between gap-2.5 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExpandedId(isOpen ? null : med.id);
+                      setSepTargetId('');
+                    }}
+                    className="min-w-0 flex-1 flex items-center gap-3 text-left group"
+                  >
+                    <span
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${CATEGORY_ICON_STYLE[med.category]}`}
+                    >
+                      <Pill className="w-4 h-4" />
+                    </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-slate-900 truncate">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-[13px] font-bold text-[#182725] group-hover:text-teal-700 transition-colors truncate">
                           {med.name}
                         </span>
                         {med.dosage && (
-                          <span className="text-[11px] font-medium text-slate-500">
-                            ({med.dosage})
+                          <span className="text-[11px] font-medium text-[#7A8A87] shrink-0">
+                            {med.dosage}
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                          {med.dosesPerDay}x/gün
+                      <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-[#5E706D] mt-0.5">
+                        <span className="font-clock font-semibold text-[#233734]">
+                          {med.dosesPerDay}x
                         </span>
-                        <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-700">
-                          {MEAL_RULE_LABELS[med.mealRule]}
-                        </span>
+                        <span className="text-[#CBC5B9]">·</span>
+                        <span>{MEAL_RULE_LABELS[med.mealRule]}</span>
                         {med.avoidCaffeineHours > 0 && (
-                          <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
-                            Çay/kahve {med.avoidCaffeineHours} sa
-                          </span>
+                          <>
+                            <span className="text-[#CBC5B9]">·</span>
+                            <span className="font-semibold text-orange-600">
+                              kafein {med.avoidCaffeineHours} sa
+                            </span>
+                          </>
                         )}
                         {med.customSeparations && med.customSeparations.length > 0 && (
-                          <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
-                            +{med.customSeparations.length} özel ara
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExpandedId(isOpen ? null : med.id);
-                          setSepTargetId('');
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
-                          isOpen
-                            ? 'bg-teal-50 text-teal-700'
-                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
-                        }`}
-                        aria-label={`${med.name} kurallarını düzenle`}
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5" />
-                        {isOpen ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMedication(med.id)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                        aria-label={`${med.name} ilacını sil`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Satır içi kural özelleştirme paneli */}
-                  {isOpen && (
-                    <div className="border-t border-slate-100 bg-slate-50/70 p-3.5 space-y-3">
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-slate-600">Doz / Miktar</span>
-                          <input
-                            type="text"
-                            value={med.dosage ?? ''}
-                            onChange={(e) =>
-                              handleUpdateMedication(med.id, {
-                                dosage: e.target.value || undefined,
-                              })
-                            }
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
-                          />
-                        </label>
-
-                        <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-slate-600">Günlük Sıklık</span>
-                          <select
-                            value={med.dosesPerDay}
-                            onChange={(e) =>
-                              handleUpdateMedication(med.id, {
-                                dosesPerDay: Number(e.target.value) as 1 | 2 | 3 | 4,
-                              })
-                            }
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                          >
-                            <option value={1}>Günde 1 kez</option>
-                            <option value={2}>Günde 2 kez</option>
-                            <option value={3}>Günde 3 kez</option>
-                            <option value={4}>Günde 4 kez</option>
-                          </select>
-                        </label>
-
-                        <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-slate-600">Öğün Kuralı</span>
-                          <select
-                            value={med.mealRule}
-                            onChange={(e) =>
-                              handleUpdateMedication(med.id, {
-                                mealRule: e.target.value as MealRule,
-                              })
-                            }
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                          >
-                            {(Object.keys(MEAL_RULE_LABELS) as MealRule[]).map((rule) => (
-                              <option key={rule} value={rule}>
-                                {MEAL_RULE_LABELS[rule]}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-slate-600">Vakit Tercihi</span>
-                          <select
-                            value={med.preferredWindow}
-                            onChange={(e) =>
-                              handleUpdateMedication(med.id, {
-                                preferredWindow: e.target.value as TimePreference,
-                              })
-                            }
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                          >
-                            {(Object.keys(WINDOW_LABELS) as TimePreference[]).map((win) => (
-                              <option key={win} value={win}>
-                                {WINDOW_LABELS[win]}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        <label className="block space-y-1">
-                          <span className="text-[11px] font-medium text-slate-600">
-                            Çay/Kahve Koruması
-                          </span>
-                          <select
-                            value={med.avoidCaffeineHours}
-                            onChange={(e) =>
-                              handleUpdateMedication(med.id, {
-                                avoidCaffeineHours: Number(e.target.value),
-                              })
-                            }
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                          >
-                            <option value={0}>Kısıt yok</option>
-                            <option value={1}>En az 1 saat</option>
-                            <option value={2}>En az 2 saat</option>
-                            <option value={3}>En az 3 saat</option>
-                            <option value={4}>En az 4 saat</option>
-                          </select>
-                        </label>
-
-                        {med.dosesPerDay > 1 && (
-                          <label className="block space-y-1">
-                            <span className="text-[11px] font-medium text-slate-600">
-                              Min. Doz Aralığı (saat)
+                          <>
+                            <span className="text-[#CBC5B9]">·</span>
+                            <span className="font-semibold text-rose-600">
+                              +{med.customSeparations.length} özel ara
                             </span>
-                            <input
-                              type="number"
-                              min={2}
-                              max={14}
-                              value={med.minIntervalHours ?? ''}
-                              placeholder="Otomatik"
-                              onChange={(e) => {
-                                const val = Number(e.target.value);
-                                handleUpdateMedication(med.id, {
-                                  minIntervalHours:
-                                    e.target.value && Number.isFinite(val) && val > 0
-                                      ? val
-                                      : undefined,
-                                });
-                              }}
-                              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
-                            />
-                          </label>
+                          </>
                         )}
                       </div>
+                    </div>
+                  </button>
 
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpandedId(isOpen ? null : med.id);
+                        setSepTargetId('');
+                      }}
+                      className={`inline-flex items-center gap-0.5 rounded-lg p-1.5 transition-colors ${
+                        isOpen
+                          ? 'bg-teal-100 text-teal-800'
+                          : 'text-[#7A8A87] hover:bg-[#EFECE5] hover:text-[#182725]'
+                      }`}
+                      aria-label={`${med.name} kurallarını düzenle`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      {isOpen ? (
+                        <ChevronUp className="w-3 h-3" />
+                      ) : (
+                        <ChevronDown className="w-3 h-3" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMedication(med.id)}
+                      className="rounded-lg p-1.5 text-[#9AA6A3] hover:bg-rose-100 hover:text-rose-600 transition-colors"
+                      aria-label={`${med.name} ilacını sil`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Açılır Kural Düzenleyici */}
+                {isOpen && (
+                  <div className="rounded-xl bg-[#F6F4EE] border border-[#E5E0D6] p-3.5 mb-2.5 space-y-3">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <label className="block space-y-1">
-                        <span className="text-[11px] font-medium text-slate-600">Kullanım Notu</span>
+                        <span className="text-[11px] font-semibold text-[#566966]">Doz</span>
                         <input
                           type="text"
-                          value={med.notes ?? ''}
+                          value={med.dosage ?? ''}
                           onChange={(e) =>
                             handleUpdateMedication(med.id, {
-                              notes: e.target.value || undefined,
+                              dosage: e.target.value || undefined,
                             })
                           }
-                          placeholder="Doktor/eczacı notunuzu ekleyin..."
-                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
+                          className={FIELD_CLASS}
                         />
                       </label>
 
-                      {/* Özel Ayırma Kuralları (CustomSeparation) */}
-                      {otherMeds.length > 0 && (
-                        <div className="pt-2 border-t border-slate-200/80 space-y-2">
-                          <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                            <Link2Off className="w-3.5 h-3.5 text-rose-500" />
-                            Özel Ayırma Kuralı (Başka Bir İlaçla Ara Bırak)
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-semibold text-[#566966]">
+                          Günlük Sıklık
+                        </span>
+                        <select
+                          value={med.dosesPerDay}
+                          onChange={(e) =>
+                            handleUpdateMedication(med.id, {
+                              dosesPerDay: Number(e.target.value) as 1 | 2 | 3 | 4,
+                            })
+                          }
+                          className={FIELD_CLASS}
+                        >
+                          <option value={1}>Günde 1 kez</option>
+                          <option value={2}>Günde 2 kez</option>
+                          <option value={3}>Günde 3 kez</option>
+                          <option value={4}>Günde 4 kez</option>
+                        </select>
+                      </label>
+
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-semibold text-[#566966]">
+                          Öğün Kuralı
+                        </span>
+                        <select
+                          value={med.mealRule}
+                          onChange={(e) =>
+                            handleUpdateMedication(med.id, {
+                              mealRule: e.target.value as MealRule,
+                            })
+                          }
+                          className={FIELD_CLASS}
+                        >
+                          {(Object.keys(MEAL_RULE_LABELS) as MealRule[]).map((rule) => (
+                            <option key={rule} value={rule}>
+                              {MEAL_RULE_LABELS[rule]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-semibold text-[#566966]">
+                          Vakit Tercihi
+                        </span>
+                        <select
+                          value={med.preferredWindow}
+                          onChange={(e) =>
+                            handleUpdateMedication(med.id, {
+                              preferredWindow: e.target.value as TimePreference,
+                            })
+                          }
+                          className={FIELD_CLASS}
+                        >
+                          {(Object.keys(WINDOW_LABELS) as TimePreference[]).map((win) => (
+                            <option key={win} value={win}>
+                              {WINDOW_LABELS[win]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-semibold text-[#566966]">
+                          Çay/Kahve Koruması
+                        </span>
+                        <select
+                          value={med.avoidCaffeineHours}
+                          onChange={(e) =>
+                            handleUpdateMedication(med.id, {
+                              avoidCaffeineHours: Number(e.target.value),
+                            })
+                          }
+                          className={FIELD_CLASS}
+                        >
+                          <option value={0}>Kısıt yok</option>
+                          <option value={1}>En az 1 saat</option>
+                          <option value={2}>En az 2 saat</option>
+                          <option value={3}>En az 3 saat</option>
+                          <option value={4}>En az 4 saat</option>
+                        </select>
+                      </label>
+
+                      {med.dosesPerDay > 1 && (
+                        <label className="block space-y-1">
+                          <span className="text-[11px] font-semibold text-[#566966]">
+                            Min. Aralık (saat)
                           </span>
-
-                          {med.customSeparations && med.customSeparations.length > 0 && (
-                            <div className="space-y-1">
-                              {med.customSeparations.map((sep) => {
-                                const target = medications.find(
-                                  (m) => m.id === sep.targetMedicationId,
-                                );
-                                if (!target) return null;
-                                return (
-                                  <div
-                                    key={sep.targetMedicationId}
-                                    className="flex items-center justify-between gap-2 rounded-lg bg-rose-50/80 border border-rose-200/70 px-2.5 py-1 text-[11px] text-rose-800"
-                                  >
-                                    <span>
-                                      <strong>{target.name}</strong> ile en az{' '}
-                                      <strong>{sep.minHours} saat</strong> ara
-                                      {sep.reason ? ` (${sep.reason})` : ''}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleRemoveCustomSeparation(med, sep.targetMedicationId)
-                                      }
-                                      className="text-rose-500 hover:text-rose-800"
-                                      aria-label="Özel ayırma kuralını kaldır"
-                                    >
-                                      <X className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
-                            <select
-                              value={sepTargetId}
-                              onChange={(e) => setSepTargetId(e.target.value)}
-                              className="sm:col-span-5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                            >
-                              <option value="">İlaç seçin...</option>
-                              {otherMeds.map((other) => (
-                                <option key={other.id} value={other.id}>
-                                  {other.name}
-                                </option>
-                              ))}
-                            </select>
-                            <select
-                              value={sepHours}
-                              onChange={(e) => setSepHours(Number(e.target.value))}
-                              className="sm:col-span-3 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                            >
-                              <option value={1}>1 saat</option>
-                              <option value={2}>2 saat</option>
-                              <option value={3}>3 saat</option>
-                              <option value={4}>4 saat</option>
-                              <option value={6}>6 saat</option>
-                            </select>
-                            <button
-                              type="button"
-                              disabled={!sepTargetId}
-                              onClick={() => handleAddCustomSeparation(med)}
-                              className="sm:col-span-4 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                            >
-                              Kural Ekle
-                            </button>
-                          </div>
-                        </div>
+                          <input
+                            type="number"
+                            min={2}
+                            max={14}
+                            value={med.minIntervalHours ?? ''}
+                            placeholder="Otomatik"
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              handleUpdateMedication(med.id, {
+                                minIntervalHours:
+                                  e.target.value && Number.isFinite(val) && val > 0
+                                    ? val
+                                    : undefined,
+                              });
+                            }}
+                            className={FIELD_CLASS}
+                          />
+                        </label>
                       )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-[#566966]">
+                        Kullanım Notu
+                      </span>
+                      <input
+                        type="text"
+                        value={med.notes ?? ''}
+                        onChange={(e) =>
+                          handleUpdateMedication(med.id, {
+                            notes: e.target.value || undefined,
+                          })
+                        }
+                        placeholder="Doktor veya eczacı notunuz..."
+                        className={FIELD_CLASS}
+                      />
+                    </label>
+
+                    {otherMeds.length > 0 && (
+                      <div className="pt-2.5 border-t border-[#E5E0D6] space-y-2">
+                        <span className="block text-[11px] font-semibold text-rose-700">
+                          Özel Ayırma Kuralı
+                        </span>
+
+                        {med.customSeparations && med.customSeparations.length > 0 && (
+                          <div className="space-y-1">
+                            {med.customSeparations.map((sep) => {
+                              const target = medications.find(
+                                (m) => m.id === sep.targetMedicationId,
+                              );
+                              if (!target) return null;
+                              return (
+                                <div
+                                  key={sep.targetMedicationId}
+                                  className="flex items-center justify-between gap-2 rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] text-rose-800"
+                                >
+                                  <span>
+                                    <strong>{target.name}</strong> ile ≥{' '}
+                                    <strong>{sep.minHours} sa</strong> ara
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleRemoveCustomSeparation(med, sep.targetMedicationId)
+                                    }
+                                    className="text-rose-500 hover:text-rose-800"
+                                    aria-label="Özel ayırma kuralını kaldır"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-12 gap-1.5">
+                          <select
+                            value={sepTargetId}
+                            onChange={(e) => setSepTargetId(e.target.value)}
+                            className={`col-span-6 ${FIELD_CLASS}`}
+                          >
+                            <option value="">İlaç seçin...</option>
+                            {otherMeds.map((other) => (
+                              <option key={other.id} value={other.id}>
+                                {other.name}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={sepHours}
+                            onChange={(e) => setSepHours(Number(e.target.value))}
+                            className={`col-span-3 ${FIELD_CLASS}`}
+                          >
+                            <option value={1}>1 sa</option>
+                            <option value={2}>2 sa</option>
+                            <option value={3}>3 sa</option>
+                            <option value={4}>4 sa</option>
+                            <option value={6}>6 sa</option>
+                          </select>
+                          <button
+                            type="button"
+                            disabled={!sepTargetId}
+                            onClick={() => handleAddCustomSeparation(med)}
+                            className="col-span-3 rounded-lg bg-[#0F766E] py-1.5 text-[11px] font-semibold text-white hover:bg-[#0D9488] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                          >
+                            Ekle
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

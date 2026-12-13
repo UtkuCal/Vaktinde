@@ -1,15 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Bell,
   CalendarPlus,
   Check,
-  CheckCircle2,
   Clock,
   Coffee,
   Printer,
   Share2,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Utensils,
@@ -18,11 +15,14 @@ import { CATEGORY_LABELS } from '../data/catalog';
 import {
   formatDurationShort,
   formatMinutesToTime,
+  MINUTES_PER_DAY,
   parseRoutine,
 } from '../engine/constraints';
 import type {
   DoseBadge,
+  MedicationCategory,
   Routine,
+  ScheduledDose,
   ScheduleResult,
   TimeSlotGroup,
 } from '../engine/types';
@@ -47,21 +47,60 @@ type TimelineItem =
       label: string;
     };
 
+const CATEGORY_RAIL_COLOR: Record<MedicationCategory, string> = {
+  vitamin_mineral: 'bg-amber-400',
+  tiroid_sabah: 'bg-sky-500',
+  mide_sindirim: 'bg-emerald-500',
+  antibiyotik: 'bg-rose-400',
+  agri_alerji: 'bg-violet-500',
+  kronik: 'bg-orange-400',
+  ozel: 'bg-teal-500',
+};
+
+function getDayPartMeta(minutes: number): { label: string; colorClass: string } {
+  const m = ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  if (m < 11 * 60 + 30) return { label: 'Sabah', colorClass: 'text-amber-600' };
+  if (m < 17 * 60) return { label: 'Öğle', colorClass: 'text-sky-600' };
+  if (m < 21 * 60 + 30) return { label: 'Akşam', colorClass: 'text-orange-600' };
+  return { label: 'Gece', colorClass: 'text-violet-600' };
+}
+
 function getBadgeStyle(type: DoseBadge['type']): string {
   switch (type) {
     case 'synergy':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+      return 'bg-emerald-100/85 text-emerald-800 border border-emerald-200/80';
     case 'caffeine':
-      return 'bg-amber-50 text-amber-800 border-amber-200/80';
+      return 'bg-orange-100/85 text-orange-800 border border-orange-200/80';
     case 'separation':
-      return 'bg-sky-50 text-sky-800 border-sky-200/80';
+      return 'bg-sky-100/85 text-sky-800 border border-sky-200/80';
     case 'meal':
-      return 'bg-teal-50 text-teal-800 border-teal-200/80';
+      return 'bg-teal-100/80 text-teal-800 border border-teal-200/80';
     case 'interval':
-      return 'bg-violet-50 text-violet-700 border-violet-200/80';
+      return 'bg-violet-100/85 text-violet-800 border border-violet-200/80';
     case 'window':
-      return 'bg-slate-100 text-slate-600 border-slate-200/80';
+      return 'bg-[#F0EDE6] text-[#4E615E] border border-[#E2DDD2]';
   }
+}
+
+function getDisplayBadges(dose: ScheduledDose): DoseBadge[] {
+  const hasMeal = dose.badges.some((b) => b.type === 'meal');
+  const filtered: DoseBadge[] = [];
+  let separationCount = 0;
+
+  for (const badge of dose.badges) {
+    if (badge.type === 'window' && hasMeal) continue;
+    if (badge.type === 'separation') {
+      if (separationCount >= 2) continue;
+      separationCount++;
+    }
+    filtered.push(badge);
+  }
+
+  return filtered;
+}
+
+function clampPercent(value: number): number {
+  return Math.max(4, Math.min(96, value));
 }
 
 export function TimelineView({
@@ -73,6 +112,10 @@ export function TimelineView({
   onCopyShareLink,
   onPrint,
 }: TimelineViewProps) {
+  const [focusedSlotMinutes, setFocusedSlotMinutes] = useState<number | null>(null);
+
+  const parsedRoutine = useMemo(() => parseRoutine(routine), [routine]);
+
   const timelineItems = useMemo<TimelineItem[]>(() => {
     const items: TimelineItem[] = [];
 
@@ -80,9 +123,8 @@ export function TimelineView({
       items.push({ kind: 'slot', timeMinutes: slot.timeMinutes, slot });
     }
 
-    const parsed = parseRoutine(routine);
-    if (parsed && result.slots.length > 0) {
-      for (const meal of parsed.mealList) {
+    if (parsedRoutine && result.slots.length > 0) {
+      for (const meal of parsedRoutine.mealList) {
         items.push({
           kind: 'marker',
           timeMinutes: meal.time,
@@ -91,7 +133,7 @@ export function TimelineView({
           label: meal.label,
         });
       }
-      for (const caf of parsed.caffeineTimes) {
+      for (const caf of parsedRoutine.caffeineTimes) {
         items.push({
           kind: 'marker',
           timeMinutes: caf,
@@ -102,7 +144,6 @@ export function TimelineView({
       }
     }
 
-    // Aynı dakikada öğün işareti ilacın hemen üstünde görünsün
     items.sort((a, b) => {
       if (a.timeMinutes !== b.timeMinutes) return a.timeMinutes - b.timeMinutes;
       if (a.kind === b.kind) return 0;
@@ -110,292 +151,427 @@ export function TimelineView({
     });
 
     return items;
-  }, [routine, result.slots]);
+  }, [parsedRoutine, result.slots]);
 
   const canExport = result.slots.length > 0;
 
+  const toPosition = (minutes: number): number => {
+    if (!parsedRoutine) return 0;
+    const span = Math.max(1, parsedRoutine.end - parsedRoutine.start);
+    return clampPercent(((minutes - parsedRoutine.start) / span) * 100);
+  };
+
+  const positionedSlots = useMemo(() => {
+    if (!parsedRoutine) return [];
+    const span = Math.max(1, parsedRoutine.end - parsedRoutine.start);
+    const MIN_LABEL_GAP_PCT = 10;
+    let lastLowerPct = -Infinity;
+    let lastUpperPct = -Infinity;
+
+    return result.slots.map((slot) => {
+      const pct = clampPercent(((slot.timeMinutes - parsedRoutine.start) / span) * 100);
+      let tier: 0 | 1;
+      if (pct - lastLowerPct >= MIN_LABEL_GAP_PCT) {
+        tier = 0;
+        lastLowerPct = pct;
+      } else if (pct - lastUpperPct >= MIN_LABEL_GAP_PCT) {
+        tier = 1;
+        lastUpperPct = pct;
+      } else {
+        tier = lastLowerPct <= lastUpperPct ? 0 : 1;
+        if (tier === 0) lastLowerPct = pct;
+        else lastUpperPct = pct;
+      }
+      return { slot, pct, tier };
+    });
+  }, [parsedRoutine, result.slots]);
+
+  const handleJumpToSlot = (timeMinutes: number) => {
+    setFocusedSlotMinutes(timeMinutes);
+    const el = document.getElementById(`timeline-slot-${timeMinutes}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    window.setTimeout(() => {
+      setFocusedSlotMinutes((prev) => (prev === timeMinutes ? null : prev));
+    }, 1800);
+  };
+
   return (
     <section className="space-y-4">
-      {/* Üst Özet ve Aksiyon Kartı */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-semibold text-slate-900">Günlük Kullanım Planınız</h2>
-              {hasMedications && result.status === 'optimal' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Çakışmasız
-                </span>
-              )}
-              {hasMedications && result.status === 'partial' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  Kısmi Çözüm
-                </span>
-              )}
-              {hasMedications && result.status === 'impossible' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  Çakışma Var
-                </span>
+      <div className="surface-panel rounded-2xl overflow-hidden">
+        {/* Başlık, Canlı Durum & Aksiyonlar */}
+        <div className="p-5 sm:p-6 space-y-5 border-b border-[#ECEAE4]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-lg font-bold tracking-[-0.02em] text-[#182725]">
+                  Günlük Kullanım Planı
+                </h2>
+                {hasMedications && result.status === 'optimal' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Çakışmasız
+                  </span>
+                )}
+                {hasMedications && result.status === 'partial' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Kısmi Çözüm
+                  </span>
+                )}
+                {hasMedications && result.status === 'impossible' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 border border-rose-200 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                    Çakışma Var
+                  </span>
+                )}
+              </div>
+
+              {hasMedications ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5E706D]">
+                  <span>
+                    <strong className="font-clock font-bold text-[#182725]">
+                      {result.stats.alarmCount}
+                    </strong>{' '}
+                    alarm
+                  </span>
+                  <span className="text-[#CBC5B9]">·</span>
+                  <span>
+                    <strong className="font-clock font-bold text-[#182725]">
+                      {result.stats.scheduledDoses}/{result.stats.totalDoses}
+                    </strong>{' '}
+                    doz
+                  </span>
+                  <span className="text-[#CBC5B9]">·</span>
+                  <span>
+                    <strong className="font-clock font-bold text-emerald-700">
+                      {result.stats.synergyMatches}
+                    </strong>{' '}
+                    sinerji
+                  </span>
+                  <span className="text-[#CBC5B9]">·</span>
+                  <span>
+                    <strong className="font-clock font-bold text-sky-700">
+                      {result.activeInteractions.length}
+                    </strong>{' '}
+                    korunan aralık
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs text-[#6B7E7B]">
+                  Soldan ilaç ekleyin veya üstteki örnek senaryolardan birini seçin.
+                </p>
               )}
             </div>
-            <p className="text-xs text-slate-500">
-              {hasMedications
-                ? 'Tüm etkileşim aralıkları, öğün kuralları ve çay/kahve koruması otomatik hesaplandı.'
-                : 'Başlamak için soldan ilaç ekleyin veya yukarıdan tek tıkla örnek senaryo seçin.'}
-            </p>
+
+            {canExport && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onDownloadIcs}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0D9488] shadow-xs transition-colors"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5" />
+                  .ics Aktar
+                </button>
+                <button
+                  type="button"
+                  onClick={onCopyShareLink}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#DFDAD0] px-3 py-2 text-xs font-semibold text-[#233734] hover:border-teal-400 hover:text-teal-800 transition-colors"
+                >
+                  {shareCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="text-emerald-700">Kopyalandı</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5" />
+                      Paylaş
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={onPrint}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#DFDAD0] px-3 py-2 text-xs font-semibold text-[#233734] hover:border-teal-400 hover:text-teal-800 transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Yazdır
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Dışa Aktarım Aksiyonları */}
-          {canExport && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={onDownloadIcs}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors"
-              >
-                <CalendarPlus className="w-3.5 h-3.5" />
-                .ics Takvime Aktar
-              </button>
-              <button
-                type="button"
-                onClick={onCopyShareLink}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                {shareCopied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">Link Kopyalandı</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-3.5 h-3.5" />
-                    Linkle Paylaş
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onPrint}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Buzdolabı Kartı
-              </button>
+          {/* Güneşli Gün Işığı Geçişli Ritim Çubuğu */}
+          {parsedRoutine && result.slots.length > 0 && (
+            <div className="rounded-2xl bg-gradient-to-r from-amber-50/90 via-sky-50/75 to-violet-50/85 border border-amber-200/50 px-4 pt-3.5 pb-3 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-clock font-semibold">
+                <span className="text-amber-700">{routine.wakeTime}</span>
+                <span className="font-sans text-[10px] font-bold uppercase tracking-[0.14em] text-[#5B706C]">
+                  Günlük Ritim
+                </span>
+                <span className="text-violet-700">{routine.sleepTime}</span>
+              </div>
+
+              <div className="px-2">
+                <div className="relative h-16">
+                  {/* Sabah (amber) → Öğle (gök mavisi) → Akşam (lavanta) canlı geçişli ray */}
+                  <div className="absolute left-0 right-0 top-[38px] h-2 -translate-y-1/2 rounded-full bg-gradient-to-r from-amber-300 via-sky-300 to-violet-300" />
+
+                  {/* Üst hat: 2 kademeli çakışmasız saat etiketleri + canlı petrol düğümler */}
+                  {positionedSlots.map(({ slot, pct, tier }) => (
+                    <button
+                      key={`bar-${slot.timeMinutes}`}
+                      type="button"
+                      onClick={() => handleJumpToSlot(slot.timeMinutes)}
+                      style={{ left: `${pct}%` }}
+                      title={`${slot.timeLabel}: ${slot.doses.map((d) => d.medicationName).join(' + ')}`}
+                      className="group absolute top-0 bottom-0 -translate-x-1/2 focus:outline-none"
+                    >
+                      <span
+                        className={`absolute left-1/2 -translate-x-1/2 font-clock text-[10px] font-bold text-[#0F766E] group-hover:text-[#0B4F4A] whitespace-nowrap leading-none transition-colors ${
+                          tier === 1 ? 'top-0' : 'top-[15px]'
+                        }`}
+                      >
+                        {slot.timeLabel}
+                      </span>
+
+                      {tier === 1 && (
+                        <span
+                          className="absolute left-1/2 -translate-x-1/2 top-[12px] h-[20px] w-px bg-teal-600/45 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                      )}
+
+                      <span className="absolute left-1/2 top-[38px] -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#0F766E] ring-[3px] ring-white shadow-xs group-hover:scale-125 transition-transform" />
+                    </button>
+                  ))}
+
+                  {/* Alt hat: Öğün elmasları */}
+                  {parsedRoutine.mealList.map((meal) => (
+                    <div
+                      key={meal.key}
+                      style={{ left: `${toPosition(meal.time)}%` }}
+                      title={`${meal.label} (${formatMinutesToTime(meal.time)})`}
+                      className="absolute top-[52px] -translate-x-1/2 flex flex-col items-center pointer-events-none"
+                    >
+                      <span className="w-2 h-2 rotate-45 bg-sky-500 ring-1 ring-white" />
+                    </div>
+                  ))}
+
+                  {/* Alt hat: Çay / kahve noktaları */}
+                  {parsedRoutine.caffeineTimes.map((caf) => (
+                    <div
+                      key={`caf-${caf}`}
+                      style={{ left: `${toPosition(caf)}%` }}
+                      title={`Çay / Kahve (${formatMinutesToTime(caf)})`}
+                      className="absolute top-[52px] -translate-x-1/2 flex flex-col items-center pointer-events-none"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-orange-500 ring-1 ring-white" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-medium text-[#5B706C] pt-0.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#0F766E]" />
+                  İlaç / Takviye
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rotate-45 bg-sky-500" />
+                  Öğün
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-orange-500" />
+                  Çay / Kahve
+                </span>
+              </div>
             </div>
           )}
         </div>
 
-        {/* İstatistik Şeridi */}
-        {hasMedications && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-            <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
-              <div className="text-[11px] font-medium text-slate-500">Alarm Sayısı</div>
-              <div className="text-lg font-bold text-slate-900 tabular-nums flex items-center gap-1.5">
-                <Bell className="w-4 h-4 text-teal-600" />
-                {result.stats.alarmCount}
+        {/* Çakışma / Tanı Uyarıları */}
+        {result.diagnostics.length > 0 && (
+          <div className="px-5 sm:px-6 pt-4 space-y-2.5">
+            {result.diagnostics.map((diag, idx) => (
+              <div
+                key={`${diag.medicationId ?? 'global'}-${idx}`}
+                className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 flex items-start gap-2.5 text-xs"
+              >
+                <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold text-rose-900">{diag.message}</p>
+                  {diag.suggestion && (
+                    <p className="text-rose-700">
+                      <strong>Öneri:</strong> {diag.suggestion}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-
-            <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
-              <div className="text-[11px] font-medium text-slate-500">Yerleşen Doz</div>
-              <div className="text-lg font-bold text-slate-900 tabular-nums">
-                {result.stats.scheduledDoses}
-                <span className="text-xs font-medium text-slate-400">
-                  {' '}
-                  / {result.stats.totalDoses}
-                </span>
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
-              <div className="text-[11px] font-medium text-slate-500">Sinerji Eşleşmesi</div>
-              <div className="text-lg font-bold text-emerald-700 tabular-nums flex items-center gap-1">
-                <Sparkles className="w-4 h-4 text-emerald-500" />
-                {result.stats.synergyMatches}
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
-              <div className="text-[11px] font-medium text-slate-500">Korunan Etkileşim</div>
-              <div className="text-lg font-bold text-sky-700 tabular-nums flex items-center gap-1">
-                <ShieldCheck className="w-4 h-4 text-sky-600" />
-                {result.activeInteractions.length}
-              </div>
-            </div>
+            ))}
           </div>
         )}
-      </div>
 
-      {/* Çakışma / Tanı Uyarıları */}
-      {result.diagnostics.length > 0 && (
-        <div className="space-y-2.5">
-          {result.diagnostics.map((diag, idx) => (
-            <div
-              key={`${diag.medicationId ?? 'global'}-${idx}`}
-              className="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 flex items-start gap-3"
-            >
-              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-              <div className="space-y-1 text-xs">
-                <p className="font-semibold text-rose-900">{diag.message}</p>
-                {diag.suggestion && (
-                  <p className="text-rose-700">
-                    <strong>Öneri:</strong> {diag.suggestion}
-                  </p>
-                )}
-              </div>
+        {/* Ferah Takvim Akışı */}
+        {!hasMedications ? (
+          <div className="px-6 py-16 text-center space-y-2.5">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center">
+              <Clock className="w-6 h-6" />
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* Görsel Zaman Çizelgesi */}
-      {!hasMedications ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-10 text-center space-y-2">
-          <div className="mx-auto w-11 h-11 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center">
-            <Clock className="w-5 h-5" />
+            <h3 className="text-sm font-bold text-[#182725]">Planınız burada oluşacak</h3>
+            <p className="text-xs text-[#6B7E7B] max-w-sm mx-auto leading-relaxed">
+              İlaç ve takviyelerinizi eklediğiniz anda etkileşim aralıkları, öğün kuralları ve
+              çay/kahve koruması otomatik çözülerek sıralanır.
+            </p>
           </div>
-          <h3 className="text-sm font-semibold text-slate-800">Planınız burada görünecek</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            İlaç ve takviyelerinizi eklediğiniz anda Vaktinde çakışmaları, çay/kahve saatlerini ve
-            öğün kurallarını çözerek en az alarmlı günlük takviminizi çıkarır.
-          </p>
-        </div>
-      ) : result.slots.length === 0 ? null : (
-        <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5">
-          <div className="relative space-y-3">
-            {/* Dikey zaman çizgisi */}
-            <div
-              className="hidden sm:block absolute left-[4.35rem] top-3 bottom-3 w-px bg-slate-200"
-              aria-hidden="true"
-            />
-
+        ) : result.slots.length === 0 ? null : (
+          <div className="divide-y divide-[#ECEAE4]">
             {timelineItems.map((item, idx) => {
               if (item.kind === 'marker') {
-                const isMeal = item.markerType === 'meal';
+                const isCaffeine = item.markerType === 'caffeine';
                 return (
                   <div
                     key={`marker-${item.markerType}-${item.timeMinutes}-${idx}`}
-                    className="relative flex items-center gap-3 sm:gap-5 py-0.5"
+                    className={`flex items-center gap-4 px-5 sm:px-6 py-2 ${
+                      isCaffeine ? 'bg-orange-50/70' : 'bg-[#F7F5F0]/80'
+                    }`}
                   >
-                    <div className="w-14 shrink-0 text-right text-xs font-medium text-slate-400 tabular-nums">
-                      {item.timeLabel}
-                    </div>
-                    <div
-                      className={`hidden sm:flex relative z-10 w-3 h-3 rounded-full border-2 bg-white shrink-0 ${
-                        isMeal ? 'border-teal-400' : 'border-amber-400'
-                      }`}
-                    />
-                    <div
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
-                        isMeal
-                          ? 'bg-slate-50 text-slate-600 border-slate-200/80'
-                          : 'bg-amber-50/70 text-amber-800 border-amber-200/70'
+                    <span
+                      className={`w-16 shrink-0 font-clock text-xs font-semibold ${
+                        isCaffeine ? 'text-orange-700' : 'text-sky-700'
                       }`}
                     >
-                      {isMeal ? (
-                        <Utensils className="w-3 h-3 text-teal-600" />
+                      {item.timeLabel}
+                    </span>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                      {isCaffeine ? (
+                        <>
+                          <Coffee className="w-3.5 h-3.5 text-orange-500" />
+                          <span className="text-orange-800">{item.label}</span>
+                        </>
                       ) : (
-                        <Coffee className="w-3 h-3 text-amber-600" />
+                        <>
+                          <Utensils className="w-3.5 h-3.5 text-sky-500" />
+                          <span className="text-[#4B5F5C]">{item.label}</span>
+                        </>
                       )}
-                      {item.label}
                     </div>
                   </div>
                 );
               }
 
               const { slot } = item;
+              const isFocused = focusedSlotMinutes === slot.timeMinutes;
+              const dayPart = getDayPartMeta(slot.timeMinutes);
+
               return (
                 <div
+                  id={`timeline-slot-${slot.timeMinutes}`}
                   key={`slot-${slot.timeMinutes}`}
-                  className="relative flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-5"
+                  className={`flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-5 px-5 sm:px-6 py-5 transition-colors ${
+                    isFocused ? 'bg-teal-50/80' : 'hover:bg-white/60'
+                  }`}
                 >
-                  {/* Saat kolonu */}
-                  <div className="sm:w-14 shrink-0 sm:text-right sm:pt-3 flex items-center sm:block gap-2">
-                    <span className="text-base font-bold text-teal-700 tabular-nums">
+                  {/* Sol Saat & Renkli Günün Bölümü */}
+                  <div className="sm:w-16 shrink-0 flex items-baseline sm:block gap-2">
+                    <div className="font-clock text-xl font-bold tracking-tight text-[#0F766E] leading-tight">
                       {slot.timeLabel}
-                    </span>
-                    <span className="sm:hidden text-[11px] font-medium text-slate-400">
-                      ({slot.doses.length} kalem)
-                    </span>
+                    </div>
+                    <div className={`text-[11px] font-semibold sm:mt-0.5 ${dayPart.colorClass}`}>
+                      {dayPart.label}
+                    </div>
                   </div>
 
-                  {/* Zaman çizgisi noktası */}
-                  <div
-                    className="hidden sm:flex relative z-10 mt-3.5 w-3.5 h-3.5 rounded-full bg-teal-600 ring-4 ring-teal-50 shrink-0 -ml-[1px]"
-                    aria-hidden="true"
-                  />
+                  {/* Sağ Doz Blokları */}
+                  <div className="flex-1 space-y-4">
+                    {slot.doses.map((dose, dosePos) => {
+                      const visibleBadges = getDisplayBadges(dose);
+                      return (
+                        <div
+                          key={`${dose.medicationId}-${dose.doseIndex}`}
+                          className={`relative pl-3.5 ${
+                            dosePos > 0 ? 'pt-3.5 border-t border-[#ECEAE4]' : ''
+                          }`}
+                        >
+                          <span
+                            className={`absolute left-0 ${
+                              dosePos > 0 ? 'top-3.5' : 'top-0.5'
+                            } bottom-0.5 w-1 rounded-full ${CATEGORY_RAIL_COLOR[dose.category]}`}
+                            aria-hidden="true"
+                          />
 
-                  {/* Doz kartları grubu */}
-                  <div className="flex-1 rounded-xl border border-slate-200/90 bg-slate-50/50 p-3.5 space-y-2.5">
-                    {slot.doses.map((dose) => (
-                      <div
-                        key={`${dose.medicationId}-${dose.doseIndex}`}
-                        className="rounded-xl bg-white border border-slate-200/80 p-3 space-y-2 shadow-2xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-semibold text-slate-900">
-                              {dose.medicationName}
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                              <span className="text-[15px] font-bold text-[#182725]">
+                                {dose.medicationName}
+                              </span>
+                              {dose.dosage && (
+                                <span className="text-xs font-medium text-[#6B7E7B]">
+                                  {dose.dosage}
+                                </span>
+                              )}
+                              {dose.totalDoses > 1 && (
+                                <span className="font-clock text-[11px] font-semibold text-violet-700">
+                                  {dose.doseIndex + 1}/{dose.totalDoses}. doz
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] font-medium text-[#7A8A87]">
+                              {CATEGORY_LABELS[dose.category]}
                             </span>
-                            {dose.dosage && (
-                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                                {dose.dosage}
-                              </span>
-                            )}
-                            {dose.totalDoses > 1 && (
-                              <span className="rounded-md bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
-                                {dose.doseIndex + 1}/{dose.totalDoses}. doz
-                              </span>
-                            )}
                           </div>
-                          <span className="text-[11px] font-medium text-slate-400">
-                            {CATEGORY_LABELS[dose.category]}
-                          </span>
+
+                          {visibleBadges.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {visibleBadges.map((badge, badgeIdx) => (
+                                <span
+                                  key={`${badge.type}-${badgeIdx}`}
+                                  className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-semibold ${getBadgeStyle(badge.type)}`}
+                                >
+                                  {badge.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {dose.notes && (
+                            <p className="mt-1.5 text-xs text-[#546764] leading-relaxed">
+                              {dose.notes}
+                            </p>
+                          )}
                         </div>
-
-                        {dose.badges.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {dose.badges.map((badge, badgeIdx) => (
-                              <span
-                                key={`${badge.type}-${badgeIdx}`}
-                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${getBadgeStyle(badge.type)}`}
-                              >
-                                {badge.label}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {dose.notes && (
-                          <p className="text-[11px] text-slate-500 leading-relaxed">{dose.notes}</p>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Aktif Sinerji ve Etkileşim Açıklama Kartları */}
+      {/* Pozitif Sinerji & Korunan Etkileşim Özeti */}
       {(result.activeSynergies.length > 0 || result.activeInteractions.length > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="surface-panel rounded-2xl p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
           {result.activeSynergies.length > 0 && (
-            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 space-y-2">
-              <h3 className="text-xs font-semibold text-emerald-900 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-emerald-600" />
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                  <Sparkles className="w-3.5 h-3.5" />
+                </span>
                 Pozitif Sinerjiler ({result.activeSynergies.length})
               </h3>
-              <ul className="space-y-2">
+              <ul className="space-y-2.5 divide-y divide-[#ECEAE4]">
                 {result.activeSynergies.map((syn) => (
-                  <li key={`${syn.ruleId}-${syn.medAId}-${syn.medBId}`} className="text-xs">
-                    <div className="font-semibold text-emerald-900">{syn.title}</div>
-                    <p className="text-emerald-800/85 text-[11px] leading-relaxed">
+                  <li
+                    key={`${syn.ruleId}-${syn.medAId}-${syn.medBId}`}
+                    className="pt-2.5 first:pt-0 text-xs"
+                  >
+                    <div className="font-semibold text-[#182725]">{syn.title}</div>
+                    <p className="text-[#5E706D] text-[11px] leading-relaxed mt-0.5">
                       {syn.explanation}
                     </p>
                   </li>
@@ -405,26 +581,28 @@ export function TimelineView({
           )}
 
           {result.activeInteractions.length > 0 && (
-            <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-4 space-y-2">
-              <h3 className="text-xs font-semibold text-sky-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-sky-600" />
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-bold text-sky-800 flex items-center gap-1.5">
+                <span className="w-6 h-6 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                </span>
                 Korunan Etkileşim Aralıkları ({result.activeInteractions.length})
               </h3>
-              <ul className="space-y-2">
+              <ul className="space-y-2.5 divide-y divide-[#ECEAE4]">
                 {result.activeInteractions.map((inter) => (
                   <li
                     key={`${inter.ruleId}-${inter.medAId}-${inter.medBId}`}
-                    className="text-xs"
+                    className="pt-2.5 first:pt-0 text-xs"
                   >
-                    <div className="font-semibold text-sky-950 flex items-center gap-1.5 flex-wrap">
-                      <span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold text-[#182725]">
                         {inter.medAName} ↔ {inter.medBName}
                       </span>
-                      <span className="rounded-full bg-white/80 border border-sky-200 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                      <span className="font-clock text-[11px] font-bold text-sky-700 shrink-0">
                         ≥ {formatDurationShort(inter.minGapMinutes)}
                       </span>
                     </div>
-                    <p className="text-sky-900/80 text-[11px] leading-relaxed">
+                    <p className="text-[#5E706D] text-[11px] leading-relaxed mt-0.5">
                       {inter.explanation}
                     </p>
                   </li>

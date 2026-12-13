@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Clock,
   Info,
   Link2,
   Lock,
   RotateCcw,
   Save,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { FridgeCard } from './components/FridgeCard';
@@ -27,6 +25,12 @@ import {
   loadPlanFromStorage,
   savePlanToStorage,
 } from './utils/storage';
+
+const PRESET_DOT_COLORS: Record<string, string> = {
+  'demir-vitamin-kuru': 'bg-amber-400',
+  'antibiyotik-destek': 'bg-rose-400',
+  'tiroid-rutin': 'bg-sky-400',
+};
 
 function clonePlan(plan: UserPlan): UserPlan {
   return {
@@ -83,14 +87,12 @@ export default function App() {
   const [activePresetId, setActivePresetId] = useState<string | null>(initial.activePresetId);
   const [shareCopied, setShareCopied] = useState(false);
 
-  // Paylaşılan önizleme modunda değilken kullanıcı planını tarayıcıda otomatik sakla
   useEffect(() => {
     if (!isViewingShared) {
       savePlanToStorage(plan);
     }
   }, [plan, isViewingShared]);
 
-  // Adres çubuğunda #plan=... değişirse (ör. paylaşılan başka bir link açıldığında) güncelle
   useEffect(() => {
     const handleHashChange = () => {
       const shared = readSharedPlanFromWindow();
@@ -181,7 +183,7 @@ export default function App() {
         return;
       }
     } catch {
-      // Pano izni yoksa aşağıda manuel kopyalama penceresine düş
+      // Pano izni yoksa manuel kopyalama penceresine düş
     }
     window.prompt('Paylaşım linkini kopyalayın (veri sunucuya gönderilmez):', shareUrl);
   };
@@ -192,26 +194,29 @@ export default function App() {
 
   return (
     <>
-      <div className="no-print min-h-screen flex flex-col bg-slate-50 text-slate-900">
-        {/* Üst Çubuk */}
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="no-print sunlit-canvas min-h-screen flex flex-col text-[#182725]">
+        {/* Ferah Üst Çubuk */}
+        <header className="border-b border-white/70 bg-white/55 backdrop-blur-md">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-lg font-bold tracking-tight text-slate-900 leading-tight">
+              <img
+                src="/favicon.svg"
+                alt=""
+                aria-hidden="true"
+                className="w-9 h-9 rounded-xl shadow-xs shrink-0"
+              />
+              <div className="flex items-baseline gap-2.5 min-w-0">
+                <h1 className="text-base font-bold tracking-[-0.02em] text-[#14302C]">
                   Vaktinde
                 </h1>
-                <p className="text-xs text-slate-500 truncate">
+                <span className="hidden sm:inline text-xs font-medium text-[#5B706C] truncate">
                   Çakışmasız İlaç &amp; Takviye Zamanlayıcı
-                </p>
+                </span>
               </div>
             </div>
 
-            <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200/70 px-3 py-1 text-xs font-medium text-teal-800">
-              <Lock className="w-3.5 h-3.5 text-teal-600" />
+            <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal-50/90 border border-teal-200/80 px-3 py-1 text-[11px] font-semibold text-teal-800">
+              <Lock className="w-3 h-3 text-teal-600" />
               %100 Tarayıcı İçi · Veriniz Cihazınızda Kalır
             </div>
           </div>
@@ -219,20 +224,20 @@ export default function App() {
 
         {/* Paylaşılan #plan= Karşılama Bandı */}
         {isViewingShared && (
-          <div className="bg-sky-50 border-b border-sky-200">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs sm:text-sm text-sky-950">
-                <Link2 className="w-4 h-4 text-sky-600 shrink-0" />
+          <div className="bg-teal-50/95 border-b border-teal-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-teal-950">
+                <Link2 className="w-4 h-4 text-teal-600 shrink-0" />
                 <span>
-                  <strong>Paylaşılan bir planı görüntülüyorsunuz.</strong> Bu plan yalnızca link
-                  içinden tarayıcınızda çözüldü; kendi kayıtlı planınız henüz değiştirilmedi.
+                  <strong>Paylaşılan bir planı görüntülüyorsunuz.</strong> Kayıtlı kendi planınız
+                  henüz değiştirilmedi.
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleAdoptSharedPlan}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0D9488] transition-colors"
                 >
                   <Save className="w-3.5 h-3.5" />
                   Kendi Planım Olarak Kaydet
@@ -240,7 +245,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleDismissSharedPlan}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100/70 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50 transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Kendi Planıma Dön
@@ -250,62 +255,53 @@ export default function App() {
           </div>
         )}
 
-        {/* Ana İçerik */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-          {/* Hazır Demo Senaryoları */}
-          <section className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-                Tek Tıkla Örnek Senaryolar
+        {/* Ana Çalışma Alanı */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+          {/* Canlı Örnek Senaryo Seçici */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5B706C]">
+                Örnekler
               </span>
-              <button
-                type="button"
-                onClick={handleClearPlan}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600 transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Listeyi Temizle
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {PLAN_PRESETS.map((preset) => {
-                const isSelected = activePresetId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset)}
-                    className={`text-left rounded-2xl border p-3.5 transition-all ${
-                      isSelected
-                        ? 'border-teal-500 bg-teal-50/50 ring-2 ring-teal-500/15'
-                        : 'border-slate-200/90 bg-white hover:border-teal-300 hover:shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-sm font-semibold text-slate-900">{preset.title}</span>
+              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl bg-white/75 backdrop-blur-sm border border-white/90 p-1 shadow-2xs">
+                {PLAN_PRESETS.map((preset) => {
+                  const isSelected = activePresetId === preset.id;
+                  const dotColor = PRESET_DOT_COLORS[preset.id] ?? 'bg-teal-500';
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleSelectPreset(preset)}
+                      title={preset.description}
+                      className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                        isSelected
+                          ? 'bg-[#0F766E] text-white shadow-xs'
+                          : 'text-[#425653] hover:bg-teal-50/80 hover:text-teal-900'
+                      }`}
+                    >
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          isSelected
-                            ? 'bg-teal-600 text-white'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {preset.badge}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      {preset.description}
-                    </p>
-                  </button>
-                );
-              })}
+                        className={`w-2 h-2 rounded-full ${isSelected ? 'bg-amber-300' : dotColor}`}
+                        aria-hidden="true"
+                      />
+                      {preset.title}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </section>
 
-          {/* İki Kolonlu Çalışma Alanı */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <button
+              type="button"
+              onClick={handleClearPlan}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6B7E7B] hover:text-rose-600 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Listeyi Temizle
+            </button>
+          </div>
+
+          {/* İki Kolonlu Doğal Akan Çalışma Alanı */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <div className="lg:col-span-5 space-y-5">
               <RoutinePanel routine={plan.routine} onChange={handleRoutineChange} />
               <MedicationForm
@@ -314,7 +310,7 @@ export default function App() {
               />
             </div>
 
-            <div className="lg:col-span-7 lg:sticky lg:top-20">
+            <div className="lg:col-span-7">
               <TimelineView
                 routine={plan.routine}
                 result={scheduleResult}
@@ -328,19 +324,19 @@ export default function App() {
           </div>
         </main>
 
-        {/* Tıbbi Sorumluluk Reddi Alt Bilgisi */}
-        <footer className="border-t border-slate-200/80 bg-white mt-8">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-500">
+        {/* Sorumluluk Reddi Alt Çubuğu */}
+        <footer className="border-t border-white/70 bg-white/45 backdrop-blur-sm mt-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#5B706C]">
             <div className="flex items-start gap-2 max-w-3xl">
-              <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+              <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
               <p>
-                <strong>Sorumluluk Reddi:</strong> Vaktinde tıbbi tavsiye, tanı veya tedavi sunmaz;
-                yalnızca yaygın kullanım aralıklarını temel alan kişisel planlama aracıdır. Tüm
-                varsayılan kuralları doktorunuzun veya eczacınızın talimatına göre düzenleyebilirsiniz.
+                <strong className="text-[#182725]">Sorumluluk Reddi:</strong> Vaktinde tıbbi
+                tavsiye, tanı veya tedavi sunmaz; yalnızca yaygın kullanım aralıklarını temel alan
+                kişisel planlama aracıdır. Hekim ve eczacınızın talimatı her zaman esastır.
               </p>
             </div>
-            <span className="text-[11px] text-slate-400 shrink-0">
-              Vaktinde · Yerel-Öncelikli
+            <span className="font-clock text-[11px] text-[#7A8A87] shrink-0">
+              vaktinde · local-first
             </span>
           </div>
         </footer>

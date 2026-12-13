@@ -1,9 +1,65 @@
 @import "tailwindcss";
 
 @layer base {
-  body {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  :root {
+    color-scheme: light;
   }
+
+  body {
+    background-color: #f5f3ee;
+    color: #182725;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #efeae1;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #c9d5d2;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9db6b0;
+  }
+}
+
+/* İç açan güneşli sabah atmosferik arka planı (kayısı + taze nane + gök mavisi dokunuşu) */
+.sunlit-canvas {
+  background-color: #f5f3ee;
+  background-image:
+    radial-gradient(ellipse 68% 48% at 10% -5%, rgba(253, 186, 116, 0.28), transparent 65%),
+    radial-gradient(ellipse 62% 46% at 92% 2%, rgba(45, 212, 191, 0.22), transparent 65%),
+    radial-gradient(ellipse 55% 42% at 52% 95%, rgba(125, 211, 252, 0.16), transparent 70%);
+}
+
+.surface-panel {
+  background: rgba(253, 252, 249, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 1px 2px rgba(24, 39, 37, 0.04),
+    0 14px 36px -20px rgba(15, 118, 110, 0.16);
+}
+
+.font-clock {
+  font-family: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.compact-time::-webkit-calendar-picker-indicator {
+  display: none;
 }
 
 .print-only {
@@ -11,11 +67,15 @@
 }
 
 @media print {
+  :root {
+    color-scheme: light;
+  }
   @page {
     margin: 10mm;
   }
   body {
     background: white !important;
+    color: #0f172a !important;
   }
   .no-print {
     display: none !important;
