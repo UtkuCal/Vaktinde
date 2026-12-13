@@ -19,8 +19,18 @@ const MEAL_META: Array<{
 
 export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
   const [newCaffeineTime, setNewCaffeineTime] = useState('16:00');
+  const [rememberedMeals, setRememberedMeals] = useState<
+    Partial<Record<'breakfast' | 'lunch' | 'dinner', string>>
+  >({});
 
   const updateMealTime = (key: 'breakfast' | 'lunch' | 'dinner', value: string | null) => {
+    const current = routine.meals[key];
+    if (value === null && current !== null) {
+      setRememberedMeals((prev) => ({ ...prev, [key]: current }));
+    } else if (value !== null) {
+      setRememberedMeals((prev) => ({ ...prev, [key]: value }));
+    }
+
     onChange({
       ...routine,
       meals: {
@@ -113,7 +123,12 @@ export function RoutinePanel({ routine, onChange }: RoutinePanelProps) {
                     role="switch"
                     aria-checked={isEnabled}
                     aria-label={`${label} öğününü ${isEnabled ? 'kapat' : 'aç'}`}
-                    onClick={() => updateMealTime(key, isEnabled ? null : defaultTime)}
+                    onClick={() =>
+                      updateMealTime(
+                        key,
+                        isEnabled ? null : (rememberedMeals[key] ?? defaultTime),
+                      )
+                    }
                     className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500/30 ${
                       isEnabled ? 'bg-teal-600' : 'bg-[#D3CEC3]'
                     }`}

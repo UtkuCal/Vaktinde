@@ -457,7 +457,10 @@ export function buildDoseBadges(
       });
     }
   }
-  for (const info of minGapByOtherMed.values()) {
+  const sortedGaps = Array.from(minGapByOtherMed.values()).sort(
+    (a, b) => a.actualGap - b.actualGap || a.name.localeCompare(b.name, 'tr-TR'),
+  );
+  for (const info of sortedGaps) {
     badges.push({
       type: 'separation',
       label: `${info.name} ile ${formatDurationShort(info.actualGap)} ara`,

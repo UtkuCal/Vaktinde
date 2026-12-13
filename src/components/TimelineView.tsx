@@ -330,48 +330,54 @@ export function TimelineView({
                       title={`${slot.timeLabel}: ${slot.doses.map((d) => d.medicationName).join(' + ')}`}
                       className="group absolute top-0 bottom-0 -translate-x-1/2 focus:outline-none"
                     >
+                      {tier === 1 && (
+                        <span
+                          className="absolute z-0 left-1/2 -translate-x-1/2 top-[12px] h-[22px] w-px bg-teal-600/35 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                      )}
+
                       <span
-                        className={`absolute left-1/2 -translate-x-1/2 font-clock text-[10px] font-bold text-[#0F766E] group-hover:text-[#0B4F4A] whitespace-nowrap leading-none transition-colors ${
-                          tier === 1 ? 'top-0' : 'top-[15px]'
+                        className={`absolute left-1/2 -translate-x-1/2 font-clock text-[10px] font-bold text-[#0F766E] group-hover:text-[#0B4F4A] whitespace-nowrap leading-none transition-colors rounded-xs px-0.5 ${
+                          tier === 1
+                            ? 'top-0 z-10'
+                            : 'top-[15px] z-20 bg-[#FCF9F0]/90'
                         }`}
                       >
                         {slot.timeLabel}
                       </span>
 
-                      {tier === 1 && (
-                        <span
-                          className="absolute left-1/2 -translate-x-1/2 top-[12px] h-[20px] w-px bg-teal-600/45 pointer-events-none"
-                          aria-hidden="true"
-                        />
-                      )}
-
-                      <span className="absolute left-1/2 top-[38px] -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#0F766E] ring-[3px] ring-white shadow-xs group-hover:scale-125 transition-transform" />
+                      <span className="absolute z-10 left-1/2 top-[38px] -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#0F766E] ring-[3px] ring-white shadow-xs group-hover:scale-125 transition-transform" />
                     </button>
                   ))}
 
-                  {/* Alt hat: Öğün elmasları */}
-                  {parsedRoutine.mealList.map((meal) => (
-                    <div
-                      key={meal.key}
-                      style={{ left: `${toPosition(meal.time)}%` }}
-                      title={`${meal.label} (${formatMinutesToTime(meal.time)})`}
-                      className="absolute top-[52px] -translate-x-1/2 flex flex-col items-center pointer-events-none"
-                    >
-                      <span className="w-2 h-2 rotate-45 bg-sky-500 ring-1 ring-white" />
-                    </div>
-                  ))}
+                  {/* Alt hat: Uyanıklık aralığındaki öğün elmasları */}
+                  {parsedRoutine.mealList
+                    .filter((meal) => meal.time >= parsedRoutine.start && meal.time <= parsedRoutine.end)
+                    .map((meal) => (
+                      <div
+                        key={meal.key}
+                        style={{ left: `${toPosition(meal.time)}%` }}
+                        title={`${meal.label} (${formatMinutesToTime(meal.time)})`}
+                        className="absolute top-[52px] -translate-x-1/2 flex flex-col items-center pointer-events-none"
+                      >
+                        <span className="w-2 h-2 rotate-45 bg-sky-500 ring-1 ring-white" />
+                      </div>
+                    ))}
 
-                  {/* Alt hat: Çay / kahve noktaları */}
-                  {parsedRoutine.caffeineTimes.map((caf) => (
-                    <div
-                      key={`caf-${caf}`}
-                      style={{ left: `${toPosition(caf)}%` }}
-                      title={`Çay / Kahve (${formatMinutesToTime(caf)})`}
-                      className="absolute top-[52px] -translate-x-1/2 flex flex-col items-center pointer-events-none"
-                    >
-                      <span className="w-2 h-2 rounded-full bg-orange-500 ring-1 ring-white" />
-                    </div>
-                  ))}
+                  {/* Alt hat: Uyanıklık aralığındaki çay / kahve noktaları */}
+                  {parsedRoutine.caffeineTimes
+                    .filter((caf) => caf >= parsedRoutine.start && caf <= parsedRoutine.end)
+                    .map((caf) => (
+                      <div
+                        key={`caf-${caf}`}
+                        style={{ left: `${toPosition(caf)}%` }}
+                        title={`Çay / Kahve (${formatMinutesToTime(caf)})`}
+                        className="absolute top-[52px] -translate-x-1/2 flex flex-col items-center pointer-events-none"
+                      >
+                        <span className="w-2 h-2 rounded-full bg-orange-500 ring-1 ring-white" />
+                      </div>
+                    ))}
                 </div>
               </div>
 

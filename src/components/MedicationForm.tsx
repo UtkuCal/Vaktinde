@@ -91,7 +91,6 @@ export function MedicationForm({ medications, onChange }: MedicationFormProps) {
   // Özel ayırma kuralı
   const [sepTargetId, setSepTargetId] = useState('');
   const [sepHours, setSepHours] = useState(2);
-  const [sepReason, setSepReason] = useState('');
 
   const showAdder = isAdderOpen || medications.length === 0;
 
@@ -169,7 +168,6 @@ export function MedicationForm({ medications, onChange }: MedicationFormProps) {
     const nextSep: CustomSeparation = {
       targetMedicationId: sepTargetId,
       minHours: sepHours,
-      reason: sepReason.trim() || undefined,
     };
 
     handleUpdateMedication(med.id, {
@@ -177,7 +175,6 @@ export function MedicationForm({ medications, onChange }: MedicationFormProps) {
     });
     setSepTargetId('');
     setSepHours(2);
-    setSepReason('');
   };
 
   const handleRemoveCustomSeparation = (med: Medication, targetId: string) => {
@@ -208,7 +205,13 @@ export function MedicationForm({ medications, onChange }: MedicationFormProps) {
         {medications.length > 0 && (
           <button
             type="button"
-            onClick={() => setIsAdderOpen((prev) => !prev)}
+            onClick={() => {
+              setIsAdderOpen((prev) => {
+                const next = !prev;
+                if (!next) setMode('catalog');
+                return next;
+              });
+            }}
             className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
               showAdder
                 ? 'bg-[#EAE6DD] text-[#324643] hover:bg-[#DFDAD0]'
@@ -258,7 +261,11 @@ export function MedicationForm({ medications, onChange }: MedicationFormProps) {
                 Serbest Ekle
               </button>
             </div>
-            <span className="text-[11px] text-[#7A8A87]">Etken madde veya isim ara</span>
+            <span className="text-[11px] text-[#7A8A87]">
+              {mode === 'catalog'
+                ? 'Etken madde veya isim ara'
+                : 'Kendi ilaç veya takviyenizi ekleyin'}
+            </span>
           </div>
 
           {mode === 'catalog' ? (
@@ -534,12 +541,12 @@ export function MedicationForm({ medications, onChange }: MedicationFormProps) {
                       <Pill className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-[13px] font-bold text-[#182725] group-hover:text-teal-700 transition-colors truncate">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="text-[13px] font-bold text-[#182725] group-hover:text-teal-700 transition-colors leading-snug">
                           {med.name}
                         </span>
                         {med.dosage && (
-                          <span className="text-[11px] font-medium text-[#7A8A87] shrink-0">
+                          <span className="text-[11px] font-medium text-[#7A8A87]">
                             {med.dosage}
                           </span>
                         )}

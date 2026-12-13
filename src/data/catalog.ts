@@ -35,7 +35,7 @@ export const MEDICATION_CATALOG: CatalogItem[] = [
     defaultDosage: '1 tablet',
     defaultDosesPerDay: 1,
     defaultMealRule: 'with_food',
-    defaultPreferredWindow: 'evening',
+    defaultPreferredWindow: 'midday',
     defaultAvoidCaffeineHours: 1,
     tags: ['calcium'],
     defaultNotes: 'Demir, çinko ve tiroid ilaçlarıyla aynı saatte alınmamalıdır.',
